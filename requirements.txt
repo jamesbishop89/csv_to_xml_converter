@@ -1,0 +1,2 @@
+# Core runtime dependencies
+pandas>=1.5.0

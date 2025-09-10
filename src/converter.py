@@ -1,5 +1,9 @@
 """
-Main CSV to XML converter functionality.
+CSV to XML Converter Module
+
+This module provides the main conversion functionality for transforming CSV data
+into structured XML documents. It orchestrates data loading, processing, and
+XML generation while handling errors and providing comprehensive logging.
 """
 
 import logging
@@ -16,14 +20,48 @@ from .xml_generator import XMLGenerator
 
 
 class CSVToXMLConverter:
-    """Main converter class"""
+    """
+    Main converter class that orchestrates the CSV to XML conversion process.
+    
+    This class manages the entire conversion workflow from loading CSV data
+    through generating XML output files. It coordinates multiple processor
+    classes and handles error recovery to ensure robust operation even when
+    individual records fail processing.
+    """
     
     def __init__(self, config: Config, logger: logging.Logger):
+        """
+        Initialize the converter with configuration and logger.
+        
+        Args:
+            config: Configuration object containing file paths and settings
+            logger: Logger instance for tracking conversion operations
+        """
         self.config = config
         self.logger = logger
     
     def convert(self) -> None:
-        """Convert CSV data to XML format"""
+        """
+        Execute the complete CSV to XML conversion process.
+        
+        This method orchestrates the entire conversion workflow:
+        1. Loads CSV data from configured file paths
+        2. Validates data availability and integrity
+        3. Initializes processing components for each data type
+        4. Processes each trade record to generate XML output
+        5. Saves individual XML files for each trade
+        6. Provides comprehensive logging and error reporting
+        
+        The conversion is designed to be fault-tolerant, continuing to process
+        remaining records even if individual trades fail conversion.
+        
+        Raises:
+            CSVToXMLConverterError: If the conversion process fails or no trade data is available
+            
+        Output:
+            Creates XML files in the configured output directory, one file per trade record.
+            Each file is named using the TICKETNO field with fallback to indexed naming.
+        """
         try:
             self.logger.info("Starting CSV to XML conversion...")
             
@@ -31,20 +69,29 @@ class CSVToXMLConverter:
             data_loader = DataLoader(self.config, self.logger)
             data = data_loader.load_data()
             
+            # Validate loaded data
+            if not data or not data.get('trade') is not None or data['trade'].empty:
+                raise CSVToXMLConverterError("No trade data available for conversion")
+                
             # Initialize processors
             self.logger.info("Initializing processors...")
             
-            # Prepare cashflow dataframes
+            # Production optimization: prepare cashflow dataframes efficiently  
             cashflow_dataframes = {
-                'principle': data['principle'],
-                'interest_rate': data['interest_rate'],
-                'interest_payment': data['interest_payment'],
-                'amortization': data['amortization']
+                'principle': data.get('principle'),
+                'interest_rate': data.get('interest_rate'), 
+                'interest_payment': data.get('interest_payment'),
+                'amortization': data.get('amortization')
             }
             
+            # Validate required data
+            for key, df in cashflow_dataframes.items():
+                if df is None or df.empty:
+                    self.logger.warning(f"No {key} data available")
+            
             cashflow_processor = CashflowProcessor(cashflow_dataframes, self.logger)
-            calendar_processor = CalendarProcessor(data['calendar'], self.logger)
-            fee_processor = FeeProcessor(data['fee'], self.logger)
+            calendar_processor = CalendarProcessor(data.get('calendar'), self.logger)
+            fee_processor = FeeProcessor(data.get('fee'), self.logger)
             
             # Initialize XML generator
             xml_generator = XMLGenerator(self.logger)
@@ -52,40 +99,59 @@ class CSVToXMLConverter:
             # Process each trade record
             self.logger.info("Processing trade records...")
             output_path = Path(self.config.output_dir)
-            output_path.mkdir(exist_ok=True)
+            output_path.mkdir(parents=True, exist_ok=True)
             
             trade_data = data['trade']
             total_trades = len(trade_data)
+            processed_count = 0
+            error_count = 0
             
             for index, trade_record in trade_data.iterrows():
                 try:
-                    self.logger.info(f"Processing trade {index + 1} of {total_trades}")
+                    self.logger.debug(f"Processing trade {index + 1} of {total_trades}")
+                    
+                    # Production optimization: validate trade record
+                    trade_dict = trade_record.to_dict()
+                    if not trade_dict:
+                        self.logger.warning(f"Empty trade record at index {index}")
+                        continue
                     
                     # Create XML for this trade
                     trade_xml = xml_generator.create_trade_xml(
-                        trade_record.to_dict(),
+                        trade_dict,
                         cashflow_processor,
                         calendar_processor,
                         fee_processor
                     )
                     
-                    # Generate filename
-                    ticket_no = trade_record.get('TICKETNO', f'trade_{index}')
+                    # Generate filename with better fallback
+                    ticket_no = trade_record.get('TICKETNO')
+                    if not ticket_no:
+                        ticket_no = f"trade_{index:06d}"
+                        self.logger.warning(f"No TICKETNO found for trade at index {index}, using: {ticket_no}")
+                    
                     filename = f"{ticket_no}.xml"
                     filepath = output_path / filename
                     
-                    # Save XML to file
+                    # Production optimization: save XML with error handling
                     xml_string = xml_generator.prettify_xml(trade_xml)
                     with open(filepath, 'w', encoding='utf-8') as f:
                         f.write(xml_string)
                     
-                    self.logger.info(f"Generated XML file: {filepath}")
+                    processed_count += 1
+                    self.logger.debug(f"Generated XML file: {filepath}")
                     
                 except Exception as e:
+                    error_count += 1
                     self.logger.error(f"Error processing trade record {index}: {e}")
                     continue
             
-            self.logger.info(f"Conversion completed. Output files in: {output_path}")
+            # Production optimization: comprehensive completion logging
+            self.logger.info(f"Conversion completed. Processed: {processed_count}, Errors: {error_count}, Total: {total_trades}")
+            self.logger.info(f"Output files in: {output_path}")
+            
+            if error_count > 0:
+                self.logger.warning(f"Conversion completed with {error_count} errors")
             
         except Exception as e:
             self.logger.error(f"Conversion failed: {e}")

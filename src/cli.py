@@ -1,5 +1,9 @@
 """
-Command line interface for the CSV to XML converter.
+Command Line Interface Module
+
+This module provides the command-line interface for the CSV to XML converter.
+It handles argument parsing, logging configuration, and orchestrates the
+conversion process with proper error handling and user feedback.
 """
 
 import argparse
@@ -11,8 +15,24 @@ from .converter import CSVToXMLConverter
 
 
 def setup_logging(log_level: LogLevel) -> logging.Logger:
-    """Setup logging configuration"""
+    """
+    Configure logging for the converter application.
+    
+    Sets up a console logger with appropriate formatting and level configuration.
+    Prevents duplicate handlers when called multiple times in the same session.
+    
+    Args:
+        log_level: The logging level to use (DEBUG, INFO, WARNING, ERROR)
+        
+    Returns:
+        Configured logger instance for the converter application
+    """
     logger = logging.getLogger('csv_to_xml_converter')
+    
+    # Prevent duplicate handlers in production
+    if logger.handlers:
+        logger.handlers.clear()
+    
     logger.setLevel(getattr(logging, log_level.value))
     
     # Create console handler
@@ -30,6 +50,26 @@ def setup_logging(log_level: LogLevel) -> logging.Logger:
 
 
 def setup_argument_parser() -> argparse.ArgumentParser:
+    """
+    Create and configure the command-line argument parser.
+    
+    Defines all command-line arguments required for the CSV to XML conversion,
+    including input file paths, output directory, and logging configuration.
+    
+    Returns:
+        Configured ArgumentParser instance ready for parsing command-line arguments
+        
+    Arguments Configured:
+        --trade: Path to the main trade CSV file (required)
+        --principle: Path to the principle cashflow CSV file (required)
+        --interest-rate: Path to the interest rate CSV file (required)
+        --interest-payment: Path to the interest payment CSV file (required)
+        --amortization: Path to the amortization CSV file (required)
+        --calendar: Path to the calendar CSV file (required)
+        --fee: Path to the fee CSV file (required)
+        --output-dir: Output directory for XML files (default: 'output')
+        --log-level: Logging verbosity level (default: 'INFO')
+    """
     parser = argparse.ArgumentParser(
         description='Convert 7 CSV files to XML format with trade records and linked cashflows/calendars/fees'
     )
@@ -48,6 +88,20 @@ def setup_argument_parser() -> argparse.ArgumentParser:
 
 
 def main():
+    """
+    Main entry point for the CSV to XML converter application.
+    
+    Handles the complete application lifecycle including:
+    1. Command-line argument parsing and validation
+    2. Configuration setup and validation
+    3. Logging initialization
+    4. Converter execution with error handling
+    5. Graceful error reporting and exit codes
+    
+    Exit Codes:
+        0: Successful conversion
+        1: Conversion error, user interruption, or unexpected failure
+    """
     try:
         parser = setup_argument_parser()
         args = parser.parse_args()
