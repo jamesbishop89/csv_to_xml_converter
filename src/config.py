@@ -25,6 +25,7 @@ class Config:
     interest_payment_file: str
     amortization_file: str
     calendar_file: str
+    fee_file: str
     output_dir: str = "output"
     log_level: LogLevel = LogLevel.INFO
     
@@ -32,9 +33,9 @@ class Config:
         """Validate configuration"""
         files = [
             self.trade_file, self.principle_file, self.interest_rate_file,
-            self.interest_payment_file, self.amortization_file, self.calendar_file
+            self.interest_payment_file, self.amortization_file, self.calendar_file, self.fee_file
         ]
-        file_names = ["trade", "principle", "interest_rate", "interest_payment", "amortization", "calendar"]
+        file_names = ["trade", "principle", "interest_rate", "interest_payment", "amortization", "calendar", "fee"]
         
         for file_path, file_name in zip(files, file_names):
             if not Path(file_path).exists():

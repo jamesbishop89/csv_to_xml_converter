@@ -16,13 +16,12 @@ class CashflowProcessor:
         self.dataframes = dataframes
         self.logger = logger
     
-    def get_cashflow_records(self, ticket_no: str, ref_no: str):
+    def get_cashflow_records(self, ref_no: str):
         """
-        Get cashflow records for a specific TICKETNO and REFNO combination
+        Get cashflow records for a specific refNo
         
         Args:
-            ticket_no: TICKETNO value
-            ref_no: REFNO value
+            ref_no: refNo value
             
         Returns:
             Dictionary containing lists of records for each cashflow type
@@ -34,21 +33,18 @@ class CashflowProcessor:
             'amortization': []
         }
         
-        # Filter records based on TICKETNO and REFNO
+        # Filter records based on refNo only
         for cashflow_type in cashflows.keys():
             df = self.dataframes.get(cashflow_type)
             if df is None:
                 self.logger.warning(f"No dataframe found for cashflow type: {cashflow_type}")
                 continue
                 
-            if 'TICKETNO' in df.columns and 'REFNO' in df.columns:
-                records = df[
-                    (df['TICKETNO'] == ticket_no) & 
-                    (df['REFNO'] == ref_no)
-                ]
+            if 'refNo' in df.columns:
+                records = df[df['refNo'] == ref_no]
                 cashflows[cashflow_type] = records.to_dict('records')
-                self.logger.debug(f"Found {len(records)} {cashflow_type} record(s) for {ticket_no}/{ref_no}")
+                self.logger.debug(f"Found {len(records)} {cashflow_type} record(s) for refNo={ref_no}")
             else:
-                self.logger.warning(f"Missing required columns (TICKETNO, REFNO) in {cashflow_type} dataframe")
+                self.logger.warning(f"No refNo column found in {cashflow_type} dataframe")
         
         return cashflows

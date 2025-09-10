@@ -37,8 +37,17 @@ class XMLGenerator:
         
         container = ET.SubElement(parent, tag)
         
+        # Convert container tag to individual element tag (camelCase)
+        individual_tag_mapping = {
+            'principleFlows': 'principleFlow',
+            'interestRateFlows': 'interestRateFlow', 
+            'interestPaymentFlows': 'interestPaymentFlow',
+            'amortizationFlows': 'amortizationFlow'
+        }
+        individual_tag = individual_tag_mapping.get(tag, tag.rstrip('s'))  # fallback to removing 's'
+        
         for record in records:
-            record_element = ET.SubElement(container, tag.rstrip('s'))  # Remove 's' for individual element
+            record_element = ET.SubElement(container, individual_tag)
             
             for key, value in record.items():
                 if key not in exclude_keys:
@@ -47,7 +56,7 @@ class XMLGenerator:
         
         return container
     
-    def create_trade_xml(self, trade_record, cashflow_processor, calendar_processor):
+    def create_trade_xml(self, trade_record, cashflow_processor, calendar_processor, fee_processor):
         """
         Create XML structure for a single trade record
         
@@ -55,58 +64,70 @@ class XMLGenerator:
             trade_record: Dictionary containing trade record data
             cashflow_processor: Processor for cashflow data
             calendar_processor: Processor for calendar data
+            fee_processor: Processor for fee data
             
         Returns:
             XML Element representing the complete trade structure
         """
         try:
             # Create root Trade element
-            trade_elem = ET.Element("Trade")
+            trade_elem = ET.Element("trade")
             
             # Add all trade fields to the Trade element
             for key, value in trade_record.items():
                 field_element = ET.SubElement(trade_elem, str(key))
                 field_element.text = str(value) if pd.notna(value) else ""
             
-            # Get TICKETNO and REFNO for linking
-            ticket_no = trade_record.get('TICKETNO', '')
-            ref_no = trade_record.get('REFNO', '')
+            # Get refNo for linking
+            ref_no = trade_record.get('refNo', '')
             
-            if not ticket_no or not ref_no:
-                self.logger.warning(f"Missing TICKETNO or REFNO in trade record: {trade_record}")
+            if not ref_no:
+                self.logger.warning(f"Missing refNo in trade record: {trade_record}")
             
             # Create Calendars section first
             calendar_records = calendar_processor.get_calendar_records(ref_no)
             if calendar_records:
-                calendars_elem = ET.SubElement(trade_elem, "Calendars")
-                calendar_linking_fields = {'REFER_CODE', 'REFER_NO'}
+                calendars_elem = ET.SubElement(trade_elem, "calendars")
+                calendar_linking_fields = {'refNo'}
                 
                 for record in calendar_records:
-                    calendar_element = ET.SubElement(calendars_elem, "Calendar")
+                    calendar_element = ET.SubElement(calendars_elem, "calendar")
                     for key, value in record.items():
                         if key not in calendar_linking_fields:
                             field_element = ET.SubElement(calendar_element, str(key))
                             field_element.text = str(value) if pd.notna(value) else ""
             
             # Create Cashflows section
-            cashflows_elem = ET.SubElement(trade_elem, "Cashflows")
+            cashflows_elem = ET.SubElement(trade_elem, "cashflows")
             
             # Get cashflow records
-            cashflow_data = cashflow_processor.get_cashflow_records(ticket_no, ref_no)
+            cashflow_data = cashflow_processor.get_cashflow_records(ref_no)
             
             # Add each cashflow type
-            linking_fields = {'TICKETNO', 'REFNO'}
+            linking_fields = {'refNo'}
             
             cashflow_mapping = {
-                'principle': 'PrincipleFlows',
-                'interest_rate': 'InterestRateFlows',
-                'interest_payment': 'InterestPaymentFlows',
-                'amortization': 'AmortizationFlows'
+                'principle': 'principleFlows',
+                'interest_rate': 'interestRateFlows',
+                'interest_payment': 'interestPaymentFlows',
+                'amortization': 'amortizationFlows'
             }
             
             for cashflow_type, xml_tag in cashflow_mapping.items():
                 if cashflow_data[cashflow_type]:
                     self.create_xml_element(cashflows_elem, xml_tag, cashflow_data[cashflow_type], linking_fields)
+            
+            # Create Fees section
+            fee_records = fee_processor.get_fee_records(ref_no)
+            if fee_records:
+                fees_elem = ET.SubElement(trade_elem, "fees")
+                
+                for record in fee_records:
+                    fee_element = ET.SubElement(fees_elem, "fee")
+                    for key, value in record.items():
+                        if key not in linking_fields:
+                            field_element = ET.SubElement(fee_element, str(key))
+                            field_element.text = str(value) if pd.notna(value) else ""
             
             return trade_elem
             
