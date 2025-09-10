@@ -80,7 +80,7 @@ class XMLGenerator:
             for key, value in record.items():
                 if key not in exclude_keys:
                     field_element = ET.SubElement(record_element, str(key))
-                    field_element.text = str(value) if pd.notna(value) else ""
+                    field_element.text = str(value).strip() if pd.notna(value) else ""
         
         return container
     
@@ -129,12 +129,10 @@ class XMLGenerator:
             # Create root Trade element
             trade_elem = ET.Element("trade")
             
-            # Add all trade fields to the Trade element (excluding linking fields)
-            linking_fields = {'refNo'}
+            # Add all trade fields to the Trade element (including refNo)
             for key, value in trade_record.items():
-                if key not in linking_fields:
-                    field_element = ET.SubElement(trade_elem, str(key))
-                    field_element.text = str(value) if pd.notna(value) else ""
+                field_element = ET.SubElement(trade_elem, str(key))
+                field_element.text = str(value).strip() if pd.notna(value) else ""
             
             # Get refNo for linking with validation
             ref_no = trade_record.get('refNo', '').strip()
@@ -142,6 +140,9 @@ class XMLGenerator:
             if not ref_no:
                 self.logger.warning(f"Missing or empty refNo in trade record")
                 # Still continue processing with empty refNo
+            
+            # Define linking fields for subsections (exclude refNo from cashflows/fees/calendars)
+            linking_fields = {'refNo'}
             
             # Create Calendars section first with error handling
             try:
@@ -155,7 +156,7 @@ class XMLGenerator:
                         for key, value in record.items():
                             if key not in calendar_linking_fields:
                                 field_element = ET.SubElement(calendar_element, str(key))
-                                field_element.text = str(value) if pd.notna(value) else ""
+                                field_element.text = str(value).strip() if pd.notna(value) else ""
             except Exception as e:
                 self.logger.error(f"Error processing calendar records for refNo {ref_no}: {e}")
                 # Continue processing other sections
@@ -194,7 +195,7 @@ class XMLGenerator:
                         for key, value in record.items():
                             if key not in linking_fields:
                                 field_element = ET.SubElement(fee_element, str(key))
-                                field_element.text = str(value) if pd.notna(value) else ""
+                                field_element.text = str(value).strip() if pd.notna(value) else ""
             except Exception as e:
                 self.logger.error(f"Error processing fee records for refNo {ref_no}: {e}")
                 # Continue processing - fees section optional

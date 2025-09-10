@@ -97,8 +97,8 @@ class TestDataLoader(unittest.TestCase):
         
         # Check data content
         self.assertEqual(len(data['trade']), 1)
-        self.assertEqual(data['trade'].iloc[0]['refNo'], 'REF001')
         self.assertEqual(data['trade'].iloc[0]['ticketNo'], 'T001')
+        self.assertEqual(data['trade'].iloc[0]['refNo'], 'REF001')
     
     def test_config_validation_prevents_bad_files(self):
         """Test that config validation prevents bad file usage"""

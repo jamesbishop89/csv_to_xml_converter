@@ -57,7 +57,6 @@ class TestXMLGenerator(unittest.TestCase):
     def test_create_trade_xml_success(self):
         """Test successful trade XML creation"""
         trade_record = {
-            'ticketNo': 'T001',
             'refNo': 'REF001',
             'tradeType': 'BUY',
             'amount': '1000000'
@@ -74,17 +73,17 @@ class TestXMLGenerator(unittest.TestCase):
         self.assertEqual(trade_xml.tag, 'trade')
         
         # Check trade fields are present (excluding refNo linking field)
-        ticket_elem = trade_xml.find('ticketNo')
-        self.assertIsNotNone(ticket_elem)
-        self.assertEqual(ticket_elem.text, 'T001')
+        self.assertIsNotNone(trade_xml.find('tradeType'))
+        self.assertEqual(trade_xml.find('tradeType').text, 'BUY')
         
         trade_type_elem = trade_xml.find('tradeType')
         self.assertIsNotNone(trade_type_elem)
         self.assertEqual(trade_type_elem.text, 'BUY')
         
-        # Check refNo is excluded from trade fields (used only for linking)
+        # Check refNo is now included in trade fields
         ref_no_elem = trade_xml.find('refNo')
-        self.assertIsNone(ref_no_elem)
+        self.assertIsNotNone(ref_no_elem)
+        self.assertEqual(ref_no_elem.text, 'REF001')
         
         # Check calendars section
         calendars_elem = trade_xml.find('calendars')

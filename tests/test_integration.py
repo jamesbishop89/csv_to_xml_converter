@@ -47,7 +47,7 @@ class TestIntegration(unittest.TestCase):
         """Create comprehensive test data for integration testing"""
         # Trade data
         self.trade_file = os.path.join(self.temp_dir, "trade.csv")
-        trade_data = """TICKETNO,refNo,tradeType,amount,currency,counterparty
+        trade_data = """ticketNo,refNo,tradeType,amount,currency,counterparty
 T001,REF001,BUY,1000000,USD,BANK_A
 T002,REF002,SELL,2000000,EUR,BANK_B
 T003,REF003,BUY,1500000,GBP,BANK_C"""
@@ -137,7 +137,7 @@ REF003,SETTLEMENT,200.00,2025-03-01,GBP"""
         self.assertEqual(len(output_files), 3)  # 3 trade records
         
         # Check that files have expected names
-        expected_files = ["T001.xml", "T002.xml", "T003.xml"]
+        expected_files = ["T001_REF001.xml", "T002_REF002.xml", "T003_REF003.xml"]
         actual_filenames = [f.name for f in output_files]
         
         for expected_file in expected_files:
@@ -149,7 +149,7 @@ REF003,SETTLEMENT,200.00,2025-03-01,GBP"""
         self.converter.convert()
         
         # Read and parse one of the generated XML files
-        xml_file = Path(self.output_dir) / "T001.xml"
+        xml_file = Path(self.output_dir) / "T001_REF001.xml"
         self.assertTrue(xml_file.exists())
         
         # Parse XML
@@ -160,7 +160,7 @@ REF003,SETTLEMENT,200.00,2025-03-01,GBP"""
         self.assertEqual(root.tag, "trade")
         
         # Check trade fields are present
-        ticket_no = root.find("TICKETNO")
+        ticket_no = root.find("ticketNo")
         self.assertIsNotNone(ticket_no)
         self.assertEqual(ticket_no.text, "T001")
         
@@ -168,9 +168,10 @@ REF003,SETTLEMENT,200.00,2025-03-01,GBP"""
         self.assertIsNotNone(trade_type)
         self.assertEqual(trade_type.text, "BUY")
         
-        # Check that refNo is not in trade fields (used only for linking)
+        # Check that refNo is now included in trade fields
         ref_no = root.find("refNo")
-        self.assertIsNone(ref_no)
+        self.assertIsNotNone(ref_no)
+        self.assertEqual(ref_no.text, "REF001")
         
         # Check calendars section
         calendars = root.find("calendars")
@@ -208,8 +209,8 @@ REF003,SETTLEMENT,200.00,2025-03-01,GBP"""
         # Run conversion
         self.converter.convert()
         
-        # Parse T001.xml (refNo=REF001)
-        xml_file = Path(self.output_dir) / "T001.xml"
+        # Parse T001_REF001.xml (refNo=REF001)
+        xml_file = Path(self.output_dir) / "T001_REF001.xml"
         tree = ET.parse(xml_file)
         root = tree.getroot()
         
@@ -238,7 +239,7 @@ REF003,SETTLEMENT,200.00,2025-03-01,GBP"""
         # Create trade data with missing refNo
         problematic_trade_file = os.path.join(self.temp_dir, "problematic_trade.csv")
         with open(problematic_trade_file, 'w') as f:
-            f.write("TICKETNO,refNo,tradeType,amount\n")
+            f.write("ticketNo,refNo,tradeType,amount\n")
             f.write("T001,REF001,BUY,1000000\n")
             f.write("T002,,SELL,2000000\n")  # Missing refNo
             f.write("T003,REF003,BUY,1500000\n")
@@ -269,7 +270,7 @@ REF003,SETTLEMENT,200.00,2025-03-01,GBP"""
         # Create minimal data with some empty sections
         minimal_trade_file = os.path.join(self.temp_dir, "minimal_trade.csv")
         with open(minimal_trade_file, 'w') as f:
-            f.write("TICKETNO,refNo,tradeType\n")
+            f.write("ticketNo,refNo,tradeType\n")
             f.write("T001,REF001,BUY\n")
         
         # Create empty files
@@ -319,7 +320,7 @@ REF003,SETTLEMENT,200.00,2025-03-01,GBP"""
         large_trade_file = os.path.join(self.temp_dir, "large_trade.csv")
         
         with open(large_trade_file, 'w') as f:
-            f.write("TICKETNO,refNo,tradeType,amount\n")
+            f.write("ticketNo,refNo,tradeType,amount\n")
             for i in range(100):  # 100 trades
                 f.write(f"T{i:03d},REF{i:03d},BUY,{1000000 + i}\n")
         

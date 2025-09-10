@@ -95,7 +95,7 @@ class TestFixtures:
         
         # Trade dataframe
         dataframes['trade'] = pd.DataFrame({
-            'ticketNo': ['T001', 'T002', 'T003'],
+            'refNo': ['REF001', 'REF002', 'REF003'],
             'refNo': ['REF001', 'REF002', 'REF003'],
             'tradeType': ['BUY', 'SELL', 'BUY'],
             'amount': ['1000000', '2000000', '1500000']

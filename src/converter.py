@@ -60,7 +60,7 @@ class CSVToXMLConverter:
             
         Output:
             Creates XML files in the configured output directory, one file per trade record.
-            Each file is named using the TICKETNO field with fallback to indexed naming.
+            Each file is named using the format {ticketNo}_{refNo}.xml with fallbacks for missing values.
         """
         try:
             self.logger.info("Starting CSV to XML conversion...")
@@ -124,13 +124,20 @@ class CSVToXMLConverter:
                         fee_processor
                     )
                     
-                    # Generate filename with better fallback
-                    ticket_no = trade_record.get('TICKETNO')
-                    if not ticket_no:
-                        ticket_no = f"trade_{index:06d}"
-                        self.logger.warning(f"No TICKETNO found for trade at index {index}, using: {ticket_no}")
+                    # Generate filename using ticketNo_refNo format
+                    ticket_no = trade_record.get('ticketNo', '').strip()
+                    ref_no = trade_record.get('refNo', '').strip()
                     
-                    filename = f"{ticket_no}.xml"
+                    # Handle missing ticketNo or refNo with fallbacks
+                    if not ticket_no:
+                        ticket_no = f"T{index:03d}"
+                        self.logger.warning(f"No ticketNo found for trade at index {index}, using: {ticket_no}")
+                    
+                    if not ref_no:
+                        ref_no = f"REF{index:03d}"
+                        self.logger.warning(f"No refNo found for trade at index {index}, using: {ref_no}")
+                    
+                    filename = f"{ticket_no}_{ref_no}.xml"
                     filepath = output_path / filename
                     
                     # Production optimization: save XML with error handling
